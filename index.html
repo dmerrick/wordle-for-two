@@ -1,0 +1,602 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121213" media="(prefers-color-scheme: dark)">
+  <title>Wordle for Two</title>
+  <style>
+    :root {
+      --green: #6aaa64;
+      --yellow: #c9b458;
+      --gray: #787c7e;
+      --light-gray: #d3d6da;
+      --bg: #ffffff;
+      --text: #1a1a1b;
+      --border: #d3d6da;
+      --panel: #f3f3f3;
+      --error: #c41e3a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121213;
+        --text: #ffffff;
+        --border: #3a3a3c;
+        --gray: #3a3a3c;
+        --light-gray: #565758;
+        --panel: #1f1f20;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 0.5rem 1rem;
+      text-align: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 0.15em;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 1rem;
+      max-width: 500px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    section { width: 100%; }
+    footer {
+      text-align: center;
+      padding: 0.75rem;
+      font-size: 0.75rem;
+      color: var(--gray);
+    }
+    footer a { color: inherit; text-decoration: underline; }
+
+    /* Pick mode */
+    #pick p { text-align: center; line-height: 1.4; }
+    .cheeky {
+      font-size: 0.85rem;
+      color: var(--gray);
+      margin-top: 2rem;
+      font-style: italic;
+    }
+    .input-row {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      margin: 1.5rem 0 0.5rem;
+      flex-wrap: wrap;
+    }
+    .input-row input {
+      font-family: inherit;
+      font-size: 1.5rem;
+      padding: 0.5rem;
+      width: 9rem;
+      text-align: center;
+      text-transform: lowercase;
+      letter-spacing: 0.1em;
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .input-row input:focus {
+      outline: none;
+      border-color: var(--text);
+    }
+    button, .button {
+      font-family: inherit;
+      font-size: 1rem;
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 4px;
+      background: var(--green);
+      color: white;
+      cursor: pointer;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button:hover, .button:hover { filter: brightness(1.05); }
+    button:active, .button:active { filter: brightness(0.95); }
+    .error {
+      color: var(--error);
+      text-align: center;
+      margin: 0.5rem 0;
+      min-height: 1.2rem;
+    }
+    #pick-result {
+      background: var(--panel);
+      padding: 1rem;
+      border-radius: 6px;
+      margin-top: 1.25rem;
+      text-align: center;
+    }
+    #pick-result p { margin: 0 0 0.5rem; }
+    #share-url {
+      width: 100%;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.8rem;
+      padding: 0.5rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 0.5rem;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .hint {
+      font-size: 0.8rem;
+      color: var(--gray);
+      margin-top: 0.5rem !important;
+    }
+    .warn {
+      font-size: 0.8rem;
+      color: var(--yellow);
+      margin: 0.5rem 0 !important;
+    }
+
+    /* Play mode */
+    #board {
+      display: grid;
+      gap: 5px;
+      padding: 1rem 0;
+      margin: 0 auto;
+    }
+    .row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .tile {
+      width: 56px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      border: 2px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      user-select: none;
+    }
+    .tile.filled { border-color: var(--text); }
+    .tile.correct { background: var(--green); color: white; border-color: var(--green); }
+    .tile.present { background: var(--yellow); color: white; border-color: var(--yellow); }
+    .tile.absent  { background: var(--gray);   color: white; border-color: var(--gray); }
+    .row.shake { animation: shake 0.5s; }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .message {
+      text-align: center;
+      min-height: 1.4rem;
+      font-weight: 600;
+      margin: 0.5rem 0;
+    }
+    #keyboard {
+      margin-top: 0.75rem;
+      user-select: none;
+      width: 100%;
+      max-width: 500px;
+    }
+    .kbd-row {
+      display: flex;
+      justify-content: center;
+      gap: 4px;
+      margin-bottom: 4px;
+    }
+    .key {
+      flex: 1;
+      max-width: 36px;
+      height: 50px;
+      border: none;
+      border-radius: 4px;
+      background: var(--light-gray);
+      color: var(--text);
+      font-size: 1rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      cursor: pointer;
+      padding: 0;
+    }
+    .key.wide { max-width: 56px; font-size: 0.75rem; }
+    .key.correct { background: var(--green);  color: white; }
+    .key.present { background: var(--yellow); color: white; }
+    .key.absent  { background: var(--gray);   color: white; }
+
+    #end-state {
+      margin-top: 1.25rem;
+      text-align: center;
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      width: 100%;
+    }
+    #end-headline {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin: 0 0 0.75rem;
+    }
+    #recap {
+      background: var(--panel);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.9rem;
+      white-space: pre-wrap;
+      text-align: left;
+      display: inline-block;
+      margin: 0;
+    }
+    .end-actions {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 400px) {
+      .tile { width: 50px; height: 50px; font-size: 1.75rem; }
+      .key  { height: 46px; font-size: 0.95rem; }
+      .key.wide { max-width: 50px; font-size: 0.7rem; }
+    }
+  </style>
+</head>
+<body>
+  <header><h1>Wordle for Two</h1></header>
+  <main>
+    <section id="pick" hidden>
+      <p>Pick a 5-letter word for your partner to guess.</p>
+      <div class="input-row">
+        <input id="pick-input" type="text" maxlength="5" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="apple">
+        <button id="pick-go">Generate link</button>
+      </div>
+      <p id="pick-error" class="error" hidden></p>
+      <div id="pick-result" hidden>
+        <p>Send this link to your partner:</p>
+        <input id="share-url" type="text" readonly>
+        <button id="copy-link">Copy link</button>
+        <p class="hint">The word is hidden in the URL — your partner won't see it until they play.</p>
+        <p id="uncommon-warn" class="warn" hidden>Heads up: that's a real word but on the uncommon side. Your partner might struggle.</p>
+      </div>
+      <p class="cheeky">Pick a word your partner has a chance of knowing — be a sport.</p>
+    </section>
+
+    <section id="play" hidden>
+      <div id="board"></div>
+      <div id="message" class="message"></div>
+      <div id="keyboard"></div>
+      <div id="end-state" hidden>
+        <p id="end-headline"></p>
+        <pre id="recap"></pre>
+        <div class="end-actions">
+          <button id="copy-result">Copy result</button>
+          <a id="play-back" class="button" href="">Send one back</a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <a href="https://github.com/dmerrick/wordle-for-two" rel="noopener">code</a>
+  </footer>
+
+  <script src="words.js"></script>
+  <script>
+  (() => {
+    "use strict";
+
+    const KEY = "adanalife-wordle-2026";
+    // Update this after enabling GitHub Pages so the emoji-recap "your turn" link
+    // points to the live game even when opened from file://.
+    const HOSTED_URL = "https://dmerrick.github.io/wordle-for-two/";
+    const MAX_ATTEMPTS = 6;
+    const WORD_LEN = 5;
+
+    function xor(s) {
+      return Array.from(s, (ch, i) =>
+        String.fromCharCode(ch.charCodeAt(0) ^ KEY.charCodeAt(i % KEY.length))
+      ).join("");
+    }
+    function encodeWord(word) {
+      return btoa(xor(word.toLowerCase()))
+        .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+    }
+    function decodeWord(code) {
+      const b64 = code.replaceAll("-", "+").replaceAll("_", "/");
+      return xor(atob(b64 + "===".slice((b64.length + 3) % 4)));
+    }
+
+    function init() {
+      const params = new URLSearchParams(location.search);
+      const code = params.get("w");
+      if (code) {
+        try {
+          const word = decodeWord(code);
+          if (/^[a-z]{5}$/.test(word)) return startPlay(word);
+        } catch (e) { /* fall through */ }
+      }
+      startPick();
+    }
+
+    function startPick() {
+      document.getElementById("pick").hidden = false;
+      document.getElementById("play").hidden = true;
+      const input = document.getElementById("pick-input");
+      const goBtn = document.getElementById("pick-go");
+      const errEl = document.getElementById("pick-error");
+      const resultEl = document.getElementById("pick-result");
+      const urlEl = document.getElementById("share-url");
+      const copyBtn = document.getElementById("copy-link");
+      const warnEl = document.getElementById("uncommon-warn");
+      input.focus();
+
+      function generate() {
+        const word = input.value.toLowerCase().trim();
+        errEl.hidden = true;
+        resultEl.hidden = true;
+        warnEl.hidden = true;
+        if (word.length !== WORD_LEN || !/^[a-z]+$/.test(word)) {
+          errEl.textContent = "Needs to be exactly 5 letters.";
+          errEl.hidden = false;
+          return;
+        }
+        if (!VALID.has(word)) {
+          errEl.textContent = "We don't recognize that word — try another.";
+          errEl.hidden = false;
+          return;
+        }
+        const base = location.href.split("?")[0].split("#")[0];
+        urlEl.value = `${base}?w=${encodeWord(word)}`;
+        if (!ANSWERS.has(word)) warnEl.hidden = false;
+        resultEl.hidden = false;
+        urlEl.select();
+      }
+
+      goBtn.addEventListener("click", generate);
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") generate(); });
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(urlEl.value);
+          copyBtn.textContent = "Copied!";
+        } catch (e) {
+          urlEl.select();
+          copyBtn.textContent = "Press ⌘C";
+        }
+        setTimeout(() => copyBtn.textContent = "Copy link", 1500);
+      });
+    }
+
+    function startPlay(answer) {
+      document.getElementById("pick").hidden = true;
+      document.getElementById("play").hidden = false;
+
+      const board = document.getElementById("board");
+      const keyboard = document.getElementById("keyboard");
+      const messageEl = document.getElementById("message");
+      const endStateEl = document.getElementById("end-state");
+      const recapEl = document.getElementById("recap");
+      const headlineEl = document.getElementById("end-headline");
+      const playBackEl = document.getElementById("play-back");
+      const copyResultBtn = document.getElementById("copy-result");
+
+      board.innerHTML = "";
+      const tiles = [];
+      for (let r = 0; r < MAX_ATTEMPTS; r++) {
+        const rowEl = document.createElement("div");
+        rowEl.className = "row";
+        const rowTiles = [];
+        for (let c = 0; c < WORD_LEN; c++) {
+          const t = document.createElement("div");
+          t.className = "tile";
+          rowEl.appendChild(t);
+          rowTiles.push(t);
+        }
+        board.appendChild(rowEl);
+        tiles.push(rowTiles);
+      }
+
+      const layout = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+      keyboard.innerHTML = "";
+      const keyEls = {};
+      layout.forEach((letters, i) => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "kbd-row";
+        if (i === 2) {
+          const enter = document.createElement("button");
+          enter.className = "key wide";
+          enter.textContent = "Enter";
+          enter.dataset.key = "Enter";
+          rowEl.appendChild(enter);
+        }
+        for (const ch of letters) {
+          const k = document.createElement("button");
+          k.className = "key";
+          k.textContent = ch;
+          k.dataset.key = ch;
+          keyEls[ch] = k;
+          rowEl.appendChild(k);
+        }
+        if (i === 2) {
+          const back = document.createElement("button");
+          back.className = "key wide";
+          back.textContent = "⌫";
+          back.dataset.key = "Backspace";
+          rowEl.appendChild(back);
+        }
+        keyboard.appendChild(rowEl);
+      });
+
+      const guesses = [];
+      let current = "";
+      let row = 0;
+      let done = false;
+
+      function draw() {
+        for (let c = 0; c < WORD_LEN; c++) {
+          const t = tiles[row][c];
+          t.textContent = current[c] || "";
+          t.classList.toggle("filled", c < current.length);
+        }
+      }
+
+      function score(guess, target) {
+        const result = Array(WORD_LEN).fill("absent");
+        const counts = {};
+        for (const ch of target) counts[ch] = (counts[ch] || 0) + 1;
+        for (let i = 0; i < WORD_LEN; i++) {
+          if (guess[i] === target[i]) {
+            result[i] = "correct";
+            counts[guess[i]]--;
+          }
+        }
+        for (let i = 0; i < WORD_LEN; i++) {
+          if (result[i] !== "correct" && counts[guess[i]] > 0) {
+            result[i] = "present";
+            counts[guess[i]]--;
+          }
+        }
+        return result;
+      }
+
+      function applyResult(guess, result) {
+        const priority = { correct: 3, present: 2, absent: 1 };
+        for (let c = 0; c < WORD_LEN; c++) {
+          tiles[row][c].classList.add(result[c]);
+          const k = keyEls[guess[c]];
+          if (k) {
+            const cur = k.dataset.state;
+            if (!cur || priority[result[c]] > priority[cur]) {
+              k.dataset.state = result[c];
+              k.classList.remove("correct", "present", "absent");
+              k.classList.add(result[c]);
+            }
+          }
+        }
+        guesses.push({ word: guess, result });
+      }
+
+      function flashMessage(text) {
+        messageEl.textContent = text;
+        setTimeout(() => {
+          if (messageEl.textContent === text) messageEl.textContent = "";
+        }, 1800);
+      }
+
+      function shakeRow() {
+        const rowEl = board.children[row];
+        rowEl.classList.add("shake");
+        setTimeout(() => rowEl.classList.remove("shake"), 600);
+      }
+
+      function buildRecap(won) {
+        const headline = won ? `${guesses.length}/${MAX_ATTEMPTS}` : `X/${MAX_ATTEMPTS}`;
+        const grid = guesses.map(g => g.result.map(r =>
+          r === "correct" ? "🟩" :
+          r === "present" ? "🟨" : "⬛"
+        ).join("")).join("\n");
+        return `Wordle for Two — ${headline}\n\n${grid}\n\nyour turn → ${HOSTED_URL}`;
+      }
+
+      function endGame(won) {
+        done = true;
+        headlineEl.textContent = won
+          ? `Got it in ${guesses.length}!`
+          : `Out of guesses — the word was "${answer.toUpperCase()}".`;
+        recapEl.textContent = buildRecap(won);
+        playBackEl.href = HOSTED_URL;
+        endStateEl.hidden = false;
+      }
+
+      function submit() {
+        if (current.length !== WORD_LEN) {
+          flashMessage("Not enough letters");
+          shakeRow();
+          return;
+        }
+        if (!VALID.has(current)) {
+          flashMessage("Not in word list");
+          shakeRow();
+          return;
+        }
+        const result = score(current, answer);
+        applyResult(current, result);
+        const won = current === answer;
+        const submitted = current;
+        current = "";
+        row++;
+        if (won) return endGame(true);
+        if (row >= MAX_ATTEMPTS) return endGame(false);
+      }
+
+      function handleKey(key) {
+        if (done) return;
+        if (key === "Enter") return submit();
+        if (key === "Backspace") {
+          if (current.length > 0) {
+            current = current.slice(0, -1);
+            draw();
+          }
+          return;
+        }
+        if (/^[a-z]$/.test(key) && current.length < WORD_LEN) {
+          current += key;
+          draw();
+        }
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.key === "Enter") return handleKey("Enter");
+        if (e.key === "Backspace") return handleKey("Backspace");
+        const k = e.key.toLowerCase();
+        if (/^[a-z]$/.test(k)) handleKey(k);
+      });
+
+      keyboard.addEventListener("click", (e) => {
+        const target = e.target.closest("[data-key]");
+        if (!target) return;
+        handleKey(target.dataset.key);
+      });
+
+      copyResultBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(recapEl.textContent);
+          copyResultBtn.textContent = "Copied!";
+        } catch (e) {
+          const range = document.createRange();
+          range.selectNode(recapEl);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          copyResultBtn.textContent = "Press ⌘C";
+        }
+        setTimeout(() => copyResultBtn.textContent = "Copy result", 1500);
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", init);
+  })();
+  </script>
+</body>
+</html>
